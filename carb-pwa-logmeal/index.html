@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CarbSnap (Education Mode) — LogMeal</title>
+  <meta name="theme-color" content="#0b0f1a" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <style>
+    :root{--bg:#0b0f1a;--card:#121827;--muted:#8aa0b4;--accent:#4cc9f0;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444}
+    *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu; background:var(--bg); color:#eaf2fb}
+    header{position:sticky; top:0; z-index:10; background:linear-gradient(180deg,#0b0f1a 70%,#0b0f1a00); padding:16px 12px}
+    h1{margin:0;font-size:20px; letter-spacing:.3px}
+    main{max-width:860px; margin:0 auto; padding:12px}
+    .card{background:var(--card); border:1px solid #1f2937; border-radius:16px; padding:16px; margin:12px 0; box-shadow:0 6px 18px rgba(0,0,0,.25)}
+    .row{display:flex; gap:12px; flex-wrap:wrap}
+    .btn{background:#1f2937; border:1px solid #334155; padding:10px 14px; border-radius:10px; color:#eaf2fb; cursor:pointer}
+    .btn[disabled]{opacity:.5; cursor:not-allowed}
+    .accent{background:var(--accent); color:#001b2b; border-color:#00a3d6; font-weight:700}
+    .muted{color:var(--muted); font-size:12px}
+    input[type=file]{display:block; width:100%;}
+    input,select{background:#0e1626; border:1px solid #334155; color:#eaf2fb; padding:10px; border-radius:10px; width:100%}
+    label{font-size:13px; color:#c9d6e2}
+    .grid{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+    .items{border-top:1px dashed #2b3a55; margin-top:12px; padding-top:12px}
+    .item{display:grid; grid-template-columns:1fr 110px 110px auto; gap:8px; align-items:center; padding:8px 0; border-bottom:1px dashed #263247}
+    .item:last-child{border-bottom:none}
+    .pill{display:inline-block; padding:4px 8px; border-radius:999px; font-size:12px; border:1px solid #2f3f5f}
+    .right{margin-left:auto}
+    .total{font-size:18px; font-weight:700}
+    .code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; background:#0c1322; padding:10px; border-radius:10px; border:1px solid #24324f; overflow:auto}
+    .warning{color:var(--warn)} .danger{color:var(--bad)} .success{color:var(--ok)}
+    .hidden{display:none}
+    .footer{font-size:12px; color:#99a8b8; text-align:center; padding:12px 0 30px}
+    .spinner{width:22px;height:22px;border:3px solid #2b3a55;border-top-color:#4cc9f0;border-radius:50%;animation:spin 1s linear infinite;display:inline-block;vertical-align:middle}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .tag{font-size:11px; opacity:.85}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🍽️ CarbSnap — Photo → Carbs → Dose (Education Mode, LogMeal)</h1>
+    <div class="muted">Prototype for personal testing. Not a medical device. Always confirm with your clinician.</div>
+  </header>
+  <main>
+    <!-- Capture -->
+    <section class="card">
+      <h2 style="margin:0 0 8px 0;">1) Snap or upload your meal</h2>
+      <div class="row">
+        <input id="file" type="file" accept="image/*" capture="environment" />
+        <button id="analyzeBtn" class="btn accent">Analyze with LogMeal</button>
+        <div id="loading" class="hidden"><span class="spinner"></span> <span class="muted">Analyzing… ~3–10s</span></div>
+      </div>
+      <div id="previewWrap" class="row" style="margin-top:12px"></div>
+      <div class="muted">Tip: One clear photo works. You can adjust items and portion sizes after analysis.</div>
+    </section>
+
+    <!-- Results -->
+    <section id="resultsCard" class="card hidden">
+      <h2 style="margin:0 0 6px 0;">2) Review items & portions</h2>
+      <div id="items" class="items"></div>
+      <div class="row" style="justify-content:flex-end; margin-top:10px">
+        <div class="total">Total Carbs: <span id="totalCarbs">0</span> g</div>
+      </div>
+      <div class="muted">Edit grams if needed. Carbs update automatically using per-100g values.</div>
+    </section>
+
+    <!-- Dose calculator -->
+    <section class="card">
+      <h2 style="margin:0 0 6px 0;">3) Dose math (Education Mode)</h2>
+      <div class="grid">
+        <div>
+          <label for="units">Units</label>
+          <select id="units">
+            <option value="mg">mg/dL</option>
+            <option value="mmol">mmol/L</option>
+          </select>
+        </div>
+        <div>
+          <label for="bg">Current BG</label>
+          <input id="bg" type="number" inputmode="decimal" placeholder="e.g., 180" />
+        </div>
+        <div>
+          <label for="target">Target BG</label>
+          <input id="target" type="number" inputmode="decimal" placeholder="e.g., 110" />
+        </div>
+        <div>
+          <label for="icr">ICR (g/U)</label>
+          <input id="icr" type="number" inputmode="decimal" placeholder="e.g., 10" />
+        </div>
+        <div>
+          <label for="isf">ISF (per U)</label>
+          <input id="isf" type="number" inputmode="decimal" placeholder="e.g., 45 (mg/dL per U)" />
+        </div>
+        <div>
+          <label for="iob">Active insulin (IOB, U)</label>
+          <input id="iob" type="number" inputmode="decimal" placeholder="0" value="0" />
+        </div>
+        <div>
+          <label for="pen">Pen step (U)</label>
+          <input id="pen" type="number" inputmode="decimal" placeholder="0.5" value="0.5" />
+        </div>
+        <div>
+          <label for="maxdose">Max per-dose cap (U)</label>
+          <input id="maxdose" type="number" inputmode="decimal" placeholder="10" value="10" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="calcBtn" class="btn accent">Calculate Education Dose</button>
+        <span class="tag muted">Shows math; does not replace medical advice.</span>
+      </div>
+      <div id="math" class="code" style="margin-top:10px; display:none"></div>
+      <div id="alerts" class="muted" style="margin-top:8px"></div>
+    </section>
+
+    <section class="footer">
+      Built for testing with the LogMeal API (free trial). Education-only; not for treatment decisions.
+    </section>
+  </main>
+
+  <script>
+    let state = { imageBase64: null, items: [] };
+    const el = (id) => document.getElementById(id);
+
+    function renderPreview(file){
+      const url = URL.createObjectURL(file);
+      const img = new Image(); img.src = url; img.style.maxWidth = '240px'; img.style.borderRadius='12px'; img.style.border='1px solid #24324f';
+      const wrap = el('previewWrap'); wrap.innerHTML=''; wrap.appendChild(img);
+    }
+
+    function gramsToCarbs(per100g, grams){
+      if (!per100g || per100g <= 0) return 0;
+      return +(per100g * (grams/100)).toFixed(1);
+    }
+
+    function recalcTotals(){
+      let total = 0;
+      for(const it of state.items){
+        it.carbs_g = gramsToCarbs(it.per100g_carb_g, it.grams);
+        total += it.carbs_g || 0;
+      }
+      el('totalCarbs').textContent = (Math.round(total*10)/10).toString();
+    }
+
+    function renderItems(){
+      const root = el('items'); root.innerHTML = '';
+      state.items.forEach((it) => {
+        const row = document.createElement('div'); row.className = 'item';
+        const nameIn = document.createElement('input'); nameIn.value = it.label; nameIn.addEventListener('input', ()=>{ it.label = nameIn.value; });
+        const gramsIn = document.createElement('input'); gramsIn.type='number'; gramsIn.step='1'; gramsIn.min='0'; gramsIn.value = it.grams ?? 100;
+        gramsIn.addEventListener('input', ()=>{ it.grams = parseFloat(gramsIn.value || '0'); recalcTotals(); });
+        const carbsView = document.createElement('div'); carbsView.className='pill right'; carbsView.textContent = (it.carbs_g ?? 0) + ' g carbs';
+        const info = document.createElement('div'); info.className='muted'; info.textContent = (it.per100g_carb_g ? it.per100g_carb_g.toFixed(1) : '?') + ' g/100g';
+        const sync = ()=>{ carbsView.textContent = gramsToCarbs(it.per100g_carb_g, parseFloat(gramsIn.value||'0')) + ' g carbs'; };
+        gramsIn.addEventListener('input', sync);
+        sync();
+        row.appendChild(nameIn); row.appendChild(gramsIn); row.appendChild(info); row.appendChild(carbsView);
+        root.appendChild(row);
+      });
+      recalcTotals();
+    }
+
+    el('file').addEventListener('change', (e)=>{
+      const file = e.target.files[0];
+      if(!file) return;
+      renderPreview(file);
+      const reader = new FileReader();
+      reader.onload = ()=>{
+        const base64 = reader.result.split(',')[1];
+        state.imageBase64 = base64;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    el('analyzeBtn').addEventListener('click', async ()=>{
+      if(!state.imageBase64){ alert('Please choose a meal photo first.'); return; }
+      el('loading').classList.remove('hidden');
+      try{
+        const res = await fetch('/api/meal',{ method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ imageBase64: state.imageBase64 }) });
+        if(!res.ok){ throw new Error('API error'); }
+        const data = await res.json();
+        state.items = data.items || [];
+        el('resultsCard').classList.remove('hidden');
+        renderItems();
+      }catch(err){
+        alert('Could not analyze image. Check your LogMeal token or try another photo.');
+        console.error(err);
+      }finally{
+        el('loading').classList.add('hidden');
+      }
+    });
+
+    function roundToStep(value, step){ if(!step || step<=0) return value; return Math.round(value/step)*step; }
+
+    function calcDose(){
+      const units = el('units').value;
+      const totalCarbs = parseFloat(el('totalCarbs').textContent || '0');
+      const bg = parseFloat(el('bg').value || '0');
+      const target = parseFloat(el('target').value || '0');
+      const icr = parseFloat(el('icr').value || '0');
+      const isf = parseFloat(el('isf').value || '0');
+      const iob = parseFloat(el('iob').value || '0');
+      const step = parseFloat(el('pen').value || '0.5');
+      const cap = parseFloat(el('maxdose').value || '10');
+
+      const math = []; let alerts = [];
+      if(icr<=0 || isf<=0){ alerts.push('Enter valid ICR and ISF.'); }
+
+      const mealBolus = icr>0 ? (totalCarbs / icr) : 0;
+      const correction = isf>0 ? ((bg - target) / isf) : 0;
+      let total = mealBolus + correction - iob;
+      if(total < 0) total = 0;
+      let rounded = roundToStep(total, step);
+      if(rounded > cap) rounded = cap;
+
+      if(units==='mg' && bg < 70) alerts.push('BG < 70 mg/dL — treat low per your plan before dosing.');
+      if(units==='mmol' && bg < 3.9) alerts.push('BG < 3.9 mmol/L — treat low per your plan before dosing.');
+      if(iob > 2) alerts.push('High IOB — be cautious of insulin stacking.');
+
+      math.push(`Total carbs = ${totalCarbs.toFixed(1)} g`);
+      math.push(`Meal bolus = carbs / ICR = ${totalCarbs.toFixed(1)} / ${icr || '?'} = ${mealBolus.toFixed(2)} U`);
+      const unitLabel = units==='mg' ? 'mg/dL' : 'mmol/L';
+      math.push(`Correction = (BG − Target) / ISF = (${bg || '?'} − ${target || '?'}) / ${isf || '?'} ${unitLabel}/U = ${correction.toFixed(2)} U`);
+      math.push(`Active insulin (IOB) = ${iob || 0} U`);
+      math.push(`Raw total = ${mealBolus.toFixed(2)} + ${correction.toFixed(2)} − ${iob.toFixed(2)} = ${(mealBolus + correction - iob).toFixed(2)} U`);
+      math.push(`Rounded to pen step ${step} U and capped at ${cap} U → **${rounded.toFixed(2)} U**`);
+
+      el('math').style.display = 'block';
+      el('math').innerHTML = math.map(l => l.replace(/\*\*/g,'')).join('\n');
+      el('alerts').innerHTML = alerts.map(a => `<div class="${a.includes('low')?'danger':'warning'}">⚠️ ${a}</div>`).join('') + 
+        `<div class="muted" style="margin-top:6px">Education-only suggestion. Confirm with your clinician.</div>`;
+    }
+
+    el('calcBtn').addEventListener('click', calcDose);
+
+    if('serviceWorker' in navigator){
+      window.addEventListener('load', ()=>{
+        navigator.serviceWorker.register('/service-worker.js').catch(console.error);
+      });
+    }
+  </script>
+</body>
+</html>
